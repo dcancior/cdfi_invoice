@@ -12,6 +12,11 @@ class SaldoFavorCliente(models.Model):
     _order = 'partner_id, date desc, id desc'
 
     partner_id = fields.Many2one('res.partner', string='Cliente', readonly=True)
+    contacto_id = fields.Many2one('res.partner', string='Contacto del pago', readonly=True,
+                                  help='Contacto al que está registrado el pago. Solo se puede '
+                                       'aplicar a facturas de su mismo RFC.')
+    rfc = fields.Char(string='RFC', readonly=True,
+                      help='RFC del contacto del pago (o el de su empresa si el contacto no tiene).')
     date = fields.Date(string='Fecha', readonly=True)
     move_id = fields.Many2one('account.move', string='Asiento', readonly=True)
     payment_id = fields.Many2one('account.payment', string='Pago', readonly=True)
@@ -33,6 +38,8 @@ class SaldoFavorCliente(models.Model):
                 SELECT
                     l.id AS id,
                     COALESCE(p.commercial_partner_id, l.partner_id) AS partner_id,
+                    l.partner_id AS contacto_id,
+                    UPPER(TRIM(COALESCE(NULLIF(TRIM(p.vat), ''), cp.vat))) AS rfc,
                     l.date AS date,
                     l.move_id AS move_id,
                     l.payment_id AS payment_id,
@@ -50,6 +57,7 @@ class SaldoFavorCliente(models.Model):
                 JOIN account_account a ON a.id = l.account_id
                 JOIN account_move m ON m.id = l.move_id
                 LEFT JOIN res_partner p ON p.id = l.partner_id
+                LEFT JOIN res_partner cp ON cp.id = p.commercial_partner_id
                 LEFT JOIN account_payment pay ON pay.id = l.payment_id
                 WHERE a.account_type = 'asset_receivable'
                   AND l.parent_state = 'posted'

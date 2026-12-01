@@ -13,6 +13,8 @@
         <field name="arch" type="xml">
             <tree string="Saldo a favor de clientes" create="false" edit="false" delete="false" js_class="saldo_favor_list">
                 <field name="partner_id"/>
+                <field name="contacto_id" optional="show"/>
+                <field name="rfc" optional="show"/>
                 <field name="date"/>
                 <field name="payment_id"/>
                 <field name="move_id" optional="hide"/>
@@ -37,6 +39,8 @@
         <field name="arch" type="xml">
             <search string="Saldo a favor de clientes">
                 <field name="partner_id"/>
+                <field name="contacto_id"/>
+                <field name="rfc"/>
                 <field name="payment_id"/>
                 <field name="journal_id"/>
                 <field name="referencia"/>
@@ -46,6 +50,7 @@
                 <filter name="fecha" string="Fecha" date="date"/>
                 <group expand="1" string="Agrupar por">
                     <filter name="group_partner" string="Cliente" context="{'group_by': 'partner_id'}"/>
+                    <filter name="group_rfc" string="RFC" context="{'group_by': 'rfc'}"/>
                     <filter name="group_journal" string="Diario" context="{'group_by': 'journal_id'}"/>
                     <filter name="group_date" string="Fecha" context="{'group_by': 'date:month'}"/>
                     <filter name="group_company" string="Compañía" context="{'group_by': 'company_id'}" groups="base.group_multi_company"/>
@@ -98,6 +103,8 @@
                                 class="btn btn-sm btn-primary"
                                 icon="fa-search" string="Ver sus pagos"/>
                     </div>
+                    <field name="saldo_favor_detalle" class="d-block mt-1" nolabel="1"
+                           groups="account.group_account_invoice,account.group_account_readonly"/>
                     <details class="cdfi-guia mt-2">
                         <summary style="cursor:pointer;" title="Clic para mostrar u ocultar la ayuda">
                             <i class="fa fa-question-circle" role="img" aria-label="Ayuda"/>
@@ -114,8 +121,10 @@
                                     referencia, monto, lo ya aplicado y lo que queda a favor.</li>
                                 <li>Para usarlo, factura esta orden y en la factura, arriba de los
                                     totales, da clic en <b>Agregar</b> junto al pago disponible.</li>
-                                <li>El saldo es del cliente (la empresa), sumando los pagos de todos
-                                    sus contactos.</li>
+                                <li>Cada pago está registrado a un contacto con su RFC (se ve en el
+                                    detalle de arriba). Solo se puede aplicar a facturas de <b>ese
+                                    mismo RFC</b>: si la factura es de otra razón social, el botón
+                                    <b>Agregar</b> no lo ofrece.</li>
                             </ul>
                             <p class="mb-0 text-muted" style="font-size:.9em;">
                                 Este aviso es informativo: no cambia los montos de la orden ni

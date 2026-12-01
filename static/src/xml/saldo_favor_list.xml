@@ -21,6 +21,7 @@
             <li><b>Aplicado a facturas</b>: la parte del pago que ya se usó para pagar facturas.</li>
             <li><b>Saldo a favor</b>: lo que queda disponible. Es el pago menos lo aplicado.</li>
             <li>El total de cada cliente se ve al lado de su nombre; abre el grupo para ver sus pagos, con fecha, diario y referencia.</li>
+            <li><b>Contacto del pago</b> y <b>RFC</b>: a nombre de quién está registrado el pago. Solo se puede aplicar a facturas de ese mismo RFC, aunque el contacto esté dentro de otra empresa.</li>
             <li>Con <b>Ver pago</b> (<i class="fa fa-external-link"/>) abres el pago original.</li>
           </ul>
           <p class="mb-2">
