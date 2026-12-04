@@ -147,6 +147,10 @@ class AccountMove(models.Model):
         string=_('Bloquear edición de líneas'),
         default=True,
         tracking=True,
+        # Sin copiar: copy() lee el campo y, como está restringido a administradores, quien
+        # solo tiene Facturación no podía duplicar facturas ni hacer notas de crédito
+        # (AccessError). La copia nace con el valor de fábrica (activo).
+        copy=False,
         help='Activo de fábrica: las líneas se capturan en la cotización u '
              'orden, no en la factura, para que los montos de ambas siempre '
              'coincidan. Un administrador puede desactivarlo por excepción.',
