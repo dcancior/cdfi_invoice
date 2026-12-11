@@ -10,6 +10,10 @@
 
             <!-- Colores en la fila completa -->
             <tree position="attributes">
+                <!-- Desempate fijo: al ordenar por una columna (p. ej. Total) Odoo pone ese campo
+                     primero y deja este orden detrás. Sin él, las facturas con el mismo monto
+                     salen en orden arbitrario y una puede brincarse al cambiar de página. -->
+                <attribute name="default_order">invoice_date desc, name desc, id desc</attribute>
                 <attribute name="decoration-success">estado_factura == 'factura_correcta'</attribute>
                 <attribute name="decoration-danger">estado_factura == 'factura_cancelada'</attribute>
                 <attribute name="decoration-warning">estado_factura == 'factura_no_generada'</attribute>
