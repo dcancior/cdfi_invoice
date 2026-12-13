@@ -25,19 +25,89 @@ _logger = logging.getLogger(__name__)
 class AccountMove(models.Model):
     _inherit = 'account.move'
 
-    #impedir volver a borrador la factura si esta cancelada
-    def button_draft(self):
-        # Odoo llama a este método al pulsar "Restablecer a borrador"
+    def _bloquear_borrador(self):
+        """Impide regresar a borrador una factura cancelada o con CFDI vigente.
+
+        Regresar a borrador es la única puerta para modificar una factura
+        publicada. Si ya está timbrada, el SAT tiene el XML con los importes
+        originales: al editarla, Odoo y el SAT dejan de coincidir (así quedaron
+        cuatro facturas de 2025 en GoodCar). La corrección es una factura por
+        sustitución y después cancelar la original con relación.
+
+        Para cancelar la factura en Odoo sin pasar por un borrador editable
+        está action_cancelar_factura_odoo(), que usa el contexto
+        cdfi_cancelar_en_odoo para saltarse este bloqueo. Con el CFDI ya
+        cancelado ante el SAT sí se deja pasar a borrador.
+        """
         for move in self:
             if move.state == 'cancel':
-                raise UserError("No se puede restablecer a borrador una factura cancelada.")
+                raise UserError(_("No se puede restablecer a borrador una factura cancelada."))
+            if self.env.context.get('cdfi_cancelar_en_odoo'):
+                continue
+            if move.move_type not in ('out_invoice', 'out_refund') or not move.folio_fiscal:
+                continue
+            if move.estado_factura == 'solicitud_cancelar':
+                raise UserError(_(
+                    "La factura %(factura)s ya está timbrada y su cancelación está en proceso: "
+                    "el SAT espera la respuesta del cliente.\n\n"
+                    "No se puede regresar a borrador. Cuando la cancelación quede aceptada, "
+                    "la factura se cancela sola en el sistema (si no tiene pagos aplicados)."
+                ) % {'factura': move.name})
+            if move.estado_factura in ('factura_correcta', 'solicitud_rechazada'):
+                raise UserError(_(
+                    "La factura %(factura)s ya está timbrada (folio fiscal %(uuid)s) y no se puede "
+                    "regresar a borrador ni modificar: el SAT ya la tiene registrada con estos importes.\n\n"
+                    "Para corregirla:\n"
+                    "1. Pulsa «Cancelar factura» en esta factura. Se cancela en el sistema, pero el CFDI "
+                    "sigue vigente ante el SAT.\n"
+                    "2. En la orden de venta crea la factura nueva. Antes de timbrarla, en «CFDI "
+                    "Relacionados» elige el tipo de relación «Sustitución de los CFDI previos» y en "
+                    "«CFDI Relacionado» pon el folio fiscal de esta factura: %(uuid)s. Después, "
+                    "timbra la factura nueva.\n"
+                    "3. Regresa a esta factura, pulsa «Cancelar CFDI», elige el motivo «Comprobante "
+                    "emitido con errores con relación» y en «Folio Sustitución» pon el folio fiscal "
+                    "de la factura nueva. Así el SAT se entera de la cancelación."
+                ) % {'factura': move.name, 'uuid': move.folio_fiscal})
+
+    def action_cancelar_factura_odoo(self):
+        """Cancela en Odoo una factura timbrada, sin tocar su CFDI.
+
+        Es el paso 1 de la sustitución. Equivale a «Restablecer a borrador» y
+        «Cancelar», pero sin dejar un borrador editable: button_draft() quita la
+        conciliación con los pagos y button_cancel() cancela en la misma
+        transacción. El CFDI sigue vigente hasta que se cancele con relación.
+        """
+        for move in self:
+            if move.state != 'posted' or move.move_type not in ('out_invoice', 'out_refund') \
+                    or not move.folio_fiscal \
+                    or move.estado_factura not in ('factura_correcta', 'solicitud_rechazada'):
+                raise UserError(_(
+                    "«Cancelar factura» es solo para facturas publicadas con CFDI vigente; "
+                    "%s no lo está.") % move.name)
+        for move in self:
+            tenia_pagos = move.payment_state not in ('not_paid', 'invoicing_legacy')
+            move.with_context(cdfi_cancelar_en_odoo=True).button_draft()
+            move.button_cancel()
+            mensaje = _(
+                'Factura cancelada en el sistema para sustituirla. <b>El CFDI %s sigue vigente ante el '
+                'SAT</b>: cuando esté timbrada la factura nueva con relación «Sustitución de los '
+                'CFDI previos», cancela este CFDI con el motivo «Comprobante emitido con errores '
+                'con relación».') % move.folio_fiscal
+            if tenia_pagos:
+                mensaje += _(
+                    '<br/>Los pagos que tenía aplicados quedaron como saldo a favor del cliente: '
+                    'aplícalos a la factura nueva.')
+            move.message_post(body=mensaje)
+        return True
+
+    def button_draft(self):
+        # Odoo llama a este método al pulsar "Restablecer a borrador"
+        self._bloquear_borrador()
         return super().button_draft()
 
     # En algunas instalaciones el botón llama a action_draft; cubrimos ambos por seguridad.
     def action_draft(self):
-        for move in self:
-            if move.state == 'cancel':
-                raise UserError("No se puede restablecer a borrador una factura cancelada.")
+        self._bloquear_borrador()
         # Si no existe super().action_draft en tu versión, quita la siguiente línea:
         return super().action_draft()
 

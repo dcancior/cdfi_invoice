@@ -147,7 +147,16 @@
                                              ('move_type','not in',('out_invoice', 'out_refund'))]}"
                         class="oe_highlight" groups="base.group_user"/>
 
-                <button name="%(cdfi_invoice.reason_cancelation_sat_wizard)d" 
+                <!-- Paso 1 de la sustitución: cancela en Odoo sin dejar un borrador editable -->
+                <button name="action_cancelar_factura_odoo" type="object" string="Cancelar factura"
+                        attrs="{'invisible':['|','|','|',('state','!=','posted'),
+                                             ('folio_fiscal','=',False),
+                                             ('estado_factura','not in',('factura_correcta','solicitud_rechazada')),
+                                             ('move_type','not in',('out_invoice', 'out_refund'))]}"
+                        groups="account.group_account_invoice"
+                        confirm="La factura se cancela en el sistema, pero su CFDI sigue vigente ante el SAT. Después haz la factura nueva desde la orden, tímbrala con relación «Sustitución de los CFDI previos» y al final cancela este CFDI con relación. ¿Continuar?"/>
+
+                <button name="%(cdfi_invoice.reason_cancelation_sat_wizard)d"
                         type="action" string="Cancelar CFDI"
                         attrs="{'invisible':['|',('factura_cfdi','=',False),
                                                   ('estado_factura','in',('solicitud_cancelar', 'factura_cancelada', 'solicitud_rechazada'))]}"
